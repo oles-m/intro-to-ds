@@ -1,0 +1,459 @@
+---
+title: "Data-driven Recommendations for Accessible Cataract Management: Current State and Next Steps"
+author: "Oles Matiushenko"
+date: "09 Dec 2024"
+output: 
+  pdf_document:
+    toc: TRUE
+---
+
+```{r setup, include=FALSE, echo=FALSE}
+
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+
+```
+
+## Project Report
+
+### The Context
+
+The European Symposium for Accessible Health Care is over. My research on cataract surgery culminated in a well-received presentation. However, the OECD health care utilisation dataset contains no cataract surgery data for Ukraine, which is the target country of my next study. Due to time constraints, I will need assistance with identifying alternative sources and retrieving the necessary data.
+
+### The Audience
+
+This report was prepared for a group of young people, 16 to 17 years old, interning at my consultancy over Christmas holidays. They enjoyed statistics in high school and are considering a data science degree. However, they would like to get some real-life exposure to data analytics before making a big decision. They are reasonably well-educated, computer-literate, and eager to learn. Their experience with healthcare is limited.
+
+The report provides the necessary context so that the interns could accomplish their first task successfully.
+
+### The Narrative
+
+#### Introduction
+
+Cataract is an eye condition affecting the *lens* – a transparent spherical structure that redirects light onto *retina*. In the retina, light beams get transformed into nerve signals that travel into the brain, where the image is formed.
+
+Cataract causes the lens to become cloudy and impedes the passage of light to the retina, impairing vision. The disease often requires surgery.
+
+#### OECD Data
+
+The line chart below represents the change of the mean waiting time for cataract surgery in Poland between 2012 and 2023. The mean waiting time from doctor’s assessment to treatment is shown on the y-axis. The year is represented on the x-axis.
+
+```{r libraries}
+
+library(tidyverse)
+library(here)
+library(patchwork)
+library(knitr)
+
+```
+
+```{r loading-data}
+
+health_util_raw <- read.csv(here("data/health_utilisation.csv"))
+
+```
+
+```{r initial-wrangling}
+
+# Drop data that won't be used
+
+countries <- c("Denmark", "Estonia", "Finland",
+               "Hungary", "Italy", "Lithuania", 
+               "Netherlands", "Norway", "Poland",
+               "Portugal", "Spain", "Sweden", "United Kingdom")
+
+health_util <- health_util_raw %>% 
+  filter(Medical.procedure == "Cataract surgery",
+         # Narrowing the scope to European countries only
+         Reference.area %in% countries) %>% 
+  
+  select(Reference.area,
+         TIME_PERIOD,
+         Medical.procedure,
+         Measure,
+         Unit.of.measure,
+         Mode.of.provision,
+         Waiting.time,
+         OBS_VALUE)
+
+# Rename columns
+
+new_names <- c("Country", 
+               "Year", 
+               "Procedure", 
+               "Measure", 
+               "Unit", 
+               "Setting", 
+               "Time", 
+               "Outcome")
+
+colnames(health_util) <- new_names
+
+```
+
+```{r plotting-the-line-chart}
+
+# Setting the main element colors
+
+color_1 <- "darkred"
+color_2 <- "darkgrey" 
+color_3 <- "dimgray" 
+color_4 <- "black" 
+
+# Plotting the evolution of mean waiting time for cataract surgery in Poland. 
+# This line graph will serve as a base for two other graphs.
+
+p_poland0 <- health_util %>% 
+  filter(Measure == "Mean waiting time",
+         Country == "Poland",
+         Time == "Waiting times from specialist assessment to treatment") %>%
+  
+  select(Year, Outcome) %>% 
+  
+  ggplot(aes(x = Year, 
+             y = Outcome, 
+             show.legend = FALSE, 
+             linewidth = 1)) +
+  
+  # Plotting a smoother line
+  ggforce::geom_bspline(color = color_1, linewidth = 1) +
+  
+  # Customizing 
+  scale_linewidth(range = c(0, 4)) +
+  
+  scale_x_continuous(breaks = seq(2012, 2023, 1)) +
+  coord_cartesian(xlim = c(2012, 2023), 
+                  ylim = c(0, 500)) +
+  geom_hline(yintercept = 0, color = "black") +
+  
+  theme_minimal() +
+  theme(plot.title = element_text(face = "bold"),
+        axis.title = element_text(size = 10),
+        axis.text = element_text(color = color_3),
+        plot.caption = element_text(face = "italic", 
+                                    color = color_3, 
+                                    hjust = 0, 
+                                    size = 9),
+        plot.margin = margin(t = 20, b = 20, r = 20, l = 20),
+        panel.grid.minor = element_blank())
+  
+# Further adjustments of the line chart
+
+p_poland1 <- p_poland0 + 
+  labs(x = "Year", 
+       y = "Mean waiting time, days",
+       title = "Waiting time for cataract surgery in Poland drops after 2016",
+       subtitle = "This means faster access to treatment for the patients",
+       caption = "Data source: OECD health care utilisation") +
+  
+  # Adding dashed horizontal and vertical lines to highlight the most interesting area
+  geom_hline(yintercept = c(484, 59.9), 
+             linetype = 'dashed', 
+             linewidth = 0.5, 
+             color = color_2) +
+  
+  geom_vline(xintercept = c(2016, 2021),
+             linetype = 'dashed', 
+             linewidth = 0.5, 
+             color = color_2) +
+  
+  geom_label(x = 2020.25,
+             y = 400,
+             label = "The average waiting time\nfell by almost 90%\nin just 5 years.",
+             size = 3.5, 
+             color = color_4,
+             linewidth = 0.5,
+             show.legend = FALSE) +
+  
+  # Adding annotations
+  annotate("text",
+            x = 2016,
+            y = 513,
+            label = "484 days",
+            size = 3.5, color = color_4) +
+  
+  annotate("text",
+           x = 2021.1,
+           y = 100,
+           label = "60 days",
+           size = 3.5, color = color_4) +
+    
+  annotate(geom = "segment",
+           x = 2018.75,
+           y = 455,
+           xend = 2016.65,
+           yend = 508,
+           arrow = arrow(), color = color_4) +
+  
+  annotate(geom = "segment",
+           x = 2020.75,
+           y = 325,
+           xend = 2021,
+           yend = 130,
+           arrow = arrow(), 
+           color = color_4)
+
+ggsave(
+  filename = "figures/waiting_time_poland.png",
+  plot = p_poland1
+)
+  
+p_poland1
+
+
+```
+
+As you may have noticed, the mean waiting time had been increasing gradually before 2016. This increase coincided with the rising number of annual surgeries.
+
+What is more interesting here is the sharp decline that followed: in only five years, between 2016 and 2021, the average waiting time reduced by almost 90%.
+
+Organisation of Economic Co-operation and Development (OECD) reported almost identical numbers of surgeries for 2016 and 2021 – at around 200,000 procedures.
+
+So, what caused such a rapid improvement?
+
+```{r plotting-two-side-by-side-charts}
+
+# Zooming in on 2016-2021 (using a plot created in the previous step as a base)
+
+p_poland2 <- p_poland0 + 
+  labs(title = "Waiting time is going down",
+       y = "Meand waiting time, days") +
+  
+  coord_cartesian(xlim = c(2016, 2021),
+                  ylim = c(0, 500)) +
+  
+  theme(plot.title = element_text(size = 11))
+
+# Plotting the second variable
+
+p_poland3 <- health_util %>% 
+  filter(Country == "Poland",
+         Year >= 2016 & Year < 2022,
+         Measure == "Surgical procedures",
+         Unit == "Percentage of procedures",
+         Setting == "Day") %>%   
+  
+  select(Year, Outcome) %>% 
+  
+  ggplot(aes(x = Year, 
+             y = Outcome, 
+             show.legend = FALSE, 
+             linewidth = 1)) +
+  
+  # Plotting a smoother line
+  ggforce::geom_bspline(color = color_2, linewidth = 1) +
+  
+  scale_linewidth(range = c(0, 4)) +
+  scale_x_continuous(breaks = seq(2016, 2021, 1)) +
+  scale_y_continuous(breaks = seq(0, 100, 25),
+                     # Formatting y-axis labels as percentage
+                     labels = function(y) paste0(y, "%")) +
+  coord_cartesian(xlim = c(2016, 2021),
+                  ylim = c(0, 100)) +
+  geom_hline(yintercept = 0, color = "black") +
+  
+  labs(title = "Same-day surgeries are going up",
+       y = "Outpatient surgeries") +
+  
+  theme_minimal() +
+  
+  theme(plot.title = element_text(face = "bold", 
+                                  size = 11),
+        axis.title = element_text(size = 9),
+        axis.text = element_text(color = color_3),
+        plot.caption = element_text(face = "italic", 
+                                    color = color_2, 
+                                    hjust = 0, 
+                                    size = 9),
+        plot.margin = margin(0.5, 0.5, 0.5, 0, "cm"),
+        panel.grid.minor = element_blank())
+
+# Waiting time + percentage of outpatient surgeries
+
+p_poland4 <- p_poland2 + p_poland3
+
+ggsave(
+  filename = "figures/combined_plot_poland.png",
+  plot = p_poland4
+)
+
+p_poland4
+
+```
+
+It turns out that the period of abrupt decline in waiting time coincided with a rapid shift in the mode of provision. In 2016, almost two thirds of all cataract surgeries were inpatient surgeries. Inpatient surgery means that a patient undergoing the procedure stays in the hospital for at least one night. In 2021, the proportion of inpatient surgeries shrunk to 6%, while the vast majority of surgeries was performed with the patients discharged on the same day (same-day or *outpatient* surgery).
+
+Now, let's look at data beyond Poland.
+
+```{r more-wrangling}
+
+# Total waiting time for cataract surgeries in Europe in days
+
+waiting_time <- health_util %>% 
+  filter(Procedure == "Cataract surgery",
+         ((Measure == "Surgical procedures" & Unit == "Procedures") | 
+          (Measure == "Mean waiting time" & Unit == "Days" & 
+             Time == "Waiting times from specialist assessment to treatment"))
+         ) %>% 
+  
+  select(Country, 
+         Year, 
+         Measure,
+         Outcome) %>%
+  
+  pivot_wider(names_from = Measure, 
+              values_from = Outcome) %>% 
+  # Removing rows with any of the outcomes missing
+  
+  filter(`Mean waiting time` != "", 
+         `Surgical procedures` != "") %>% 
+  mutate(Total_time = `Surgical procedures` * `Mean waiting time`)
+
+# Calculating the percentage of inpatient surgeries in Europe by Country by Year
+
+inpatient <- health_util %>% 
+  filter(Procedure == "Cataract surgery",
+         (Measure == "Surgical procedures" &
+          Unit == "Percentage of procedures" &
+          Setting == "Inpatient")) %>% 
+  select(Country, 
+         Year, 
+         Outcome)
+ 
+# Joining the datasets
+
+joined_data <- waiting_time %>% 
+  inner_join(
+    inpatient,
+    join_by(Country == Country, Year == Year)
+    ) %>% 
+  mutate(Inpatient_procedures = `Surgical procedures` * Outcome / 100) 
+
+# Aggregating by year
+
+aggregated_data <- joined_data %>% 
+  group_by(Year) %>% 
+  summarise(total_procedures = sum(`Surgical procedures`),
+            total_time = sum(Total_time),
+            total_inpatient = sum(Inpatient_procedures)) %>% 
+  
+  mutate(
+    percentage = round(total_inpatient/total_procedures * 100, 1),
+    mean_time = round(total_time/total_procedures, 1)
+    ) 
+
+```
+
+```{r plotting-aggregated-data}
+
+p_europe <- aggregated_data %>%
+  ggplot(aes(x = percentage, y = mean_time)) +
+  #Adding a third dimension
+  geom_point(aes(size = total_procedures), alpha = 0.5) +
+  
+  # Adding a linear regression line, but hiding standard error
+  geom_smooth(method = lm,
+              se = FALSE,
+              color = "red") +
+  scale_x_continuous(
+    labels = function(x)
+      paste0(x, "%")
+  ) +
+  scale_size(
+    range = c(.1, 12),
+    name = "Total surgeries",
+    labels = scales::label_comma()
+  ) +
+  labs(
+    x = "Inpatient surgeries",
+    y = "Mean waiting time, days",
+    title = "More inpatient surgeries – longer waiting times",
+    subtitle = "Data from 13 European countries aggregated by year (2000 - 2023)",
+    caption = "Data source: OECD health care utilisation"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "bottom",
+    legend.title = element_text(size = 10),
+    axis.title = element_text(size = 10),
+    axis.text = element_text(color = color_3),
+    plot.margin = margin(0.5, 1, 0.25, 0.5, "cm"),
+    plot.caption = element_text(
+      face = "italic",
+      color = color_3,
+      hjust = 0,
+      size = 9
+    )
+  )
+
+ggsave(
+  filename = "figures/waiting_time_europe.png",
+  plot = p_europe
+)
+
+p_europe
+
+```
+
+The bubble chart shows the correlation between the mean waiting time and the percentage of inpatient cataract surgeries. The mean waiting time in days is represented on the y-axis. The proportion of inpatient surgeries is on the x-axis.
+
+Data from thirteen European countries that reported both variables for at least one year between 2000 and 2023 were included in the analysis. These countries include Denmark, Estonia, Finland, Hungary, Italy, Lithuania, the Netherlands, Norway, Poland, Spain, Sweden, and the United Kingdom.
+
+Each bubble represents a single year. The size of the bubble represents the number of surgeries that were included in the analysis for that year.
+
+The red line illustrates the nature of the relationship between the two variables: as the percentage of inpatient cataract surgeries increases, so does the waiting time.
+
+#### Other Considerations
+
+Outpatient cataract surgery was reported to be as safe and effective as the inpatient procedure. The 2015 Cochrane review concluded that the two modes of provision were no different in terms of clinical effectiveness and post-operative complications (Lawrence, 2015). Outpatient surgery was also more cost-effective. A study in Spain found that same-day surgery was, on average, 20% cheaper because the patients did not have to stay in the hospital overnight (Castells, 2001).
+
+#### Recommendations
+
+Based on the evidence, same-day cataract surgery offers similar clinical outcomes and reduced waiting time compared to the inpatient alternative. Adopting outpatient cataract surgery as a standard clinical practice may enable access to treatment to many more patients.
+
+Outpatient cataract surgery is already predominant in many European countries. However, there are still some with a significant proportion of inpatient surgeries, including Romania (53%), Bulgaria (47%), and Serbia (43%). These countries hold the highest unused potential for improving access to cataract care.
+
+### Call to Action
+
+OECD has no data on cataract surgery for Ukraine. Try to locate alternative sources and retrieve the following information: the total number of cataract surgeries, proportion of inpatient/outpatient surgeries, and mean waiting time. Focus on the last 10 years.
+
+The article by Skrypnikova (2023) may be a good starting point.
+
+### Discussion
+
+#### The Data and its Limitations
+
+The OECD Health care utilisation dataset has 548,124 rows and 54 columns. Of the 54 variables, 46 are stored as strings, 6 are of type logical, and 2 are numeric.
+
+While the 240 MB dataset stores a wealth of information, it has gaps that make the data story incomplete.
+
+Apparently, most countries had started collecting data on the mode of provision years before they began reporting waiting times. For example, Finland has been collecting data on the mode of provision since 1990, when nearly all procedures (99.2%) were inpatient surgeries. In contrast, the earliest record of the mean waiting time appears 10 years later, in 2000, when the proportion of inpatient procedures already decreased to 16.5%. Most likely, much of the improvement in the mean waiting time happened in the 1990s and could not be captured in the data story. Same is true for many other countries, including the United Kingdom.
+
+Having complete data for years both before and after the shift to same-day surgeries for a few more countries besides Poland would enhance the data story.
+
+Furthermore, the OECD dataset did not contain the mean waiting times for Romania, Bulgaria, and Serbia – European countries with the highest percentage of inpatient cataract surgeries as of 2022. Referencing this information would be appropriate since I mentioned these countries in the Recommendations section. Such data could, likely, be found in peer-reviewed literature or national health registries. This is exactly the type of research that my report audience – the data analytics interns – are tasked with.
+
+#### Data Visualisation
+
+I used the same types of graphs for my report and presentation: a simple line chart, two side-by-side line charts, and a bubble chart.
+
+The line chart was chosen as it best depicts the evolution of a numeric variable over time.
+
+I decided to use side-by-side line charts to compare the evolution of two, presumably related, numeric variables over the same period. I also considered using a dual y-axis but decided against it to avoid the risk of misinterpretation.
+
+The bubble chart is optimal for visualising relationships between three numerical variables.
+
+I adapted the visuals for the new audience primarily by giving them more laymen-friendly titles and subtitles and reducing the level of detail. I also enhanced the line chart with more explicit labels and annotations and abstained from the finer statistical details in the bubble chart.
+
+
+## References
+
+1.  Organisation for Economic Co-operation and Development (OECD), Health care utilisation. Available at: <https://www.oecd-ilibrary.org/social-issues-migration-health/data/oecd-health-statistics/oecd-health-data-health-care-utilisation_data-00542-en> [Accessed 30 November 2024]
+
+2.  Skrypnikova, O., Yurochko, T., 2023. Organization of ophthalmological care in Ukraine. Wiad Lek 76, 805–810. <https://doi.org/10.36740/WLek202304116>
+
+3.  Lawrence, D., Fedorowicz, Z., van Zuuren, E., 2015. Day care versus in-patient surgery for age-related cataract. Cochrane Database Syst Rev 2015, CD004242. <https://doi.org/10.1002/14651858.CD004242.pub5>
+
+4.  Castells, X., Alonso, J., Castilla, M., Ribó, C., Cots, F., Antó, J., 2001. Outcomes and costs of outpatient and inpatient cataract surgery: a randomised clinical trial. J Clin Epidemiol 54, 23–29. [https://doi.org/10.1016/s0895-4356(00)00271-7](https://doi.org/10.1016/s0895-4356(00)00271-7){.uri}
+
+
